@@ -171,7 +171,7 @@ def export_step() -> None:
         sys.stderr.write(
             "[export_agy_otel_to_langfuse] Notice: Stdin is interactive (TTY). "
             "To test, pipe JSON input: "
-            "echo '{\"toolCall\":...}' | python scripts/export_agy_otel_to_langfuse.py\n"
+            "echo '{\"toolCall\":...}' | python shared_dir_host_vm/scripts/vm/export_agy_otel_to_langfuse.py\n"
         )
         sys.stdout.write("{}\n")
         sys.stdout.flush()

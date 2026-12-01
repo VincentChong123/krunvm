@@ -98,7 +98,7 @@ elif [[ "$MODE" == "daemon" ]]; then
     LOG_FILE="${LOG_DIR}/$(date +%Y-%m-%d-%H-%M-%S).log"
     echo "==> Starting microVM '$VM_NAME' in headless daemon mode (SSH / VS Code)..."
     echo "==> Logging to: $LOG_FILE"
-    nohup "$KRUNVM_EXEC" start "$VM_NAME" /shared_dir_host_vm/scripts/start_daemon.sh "$@" >"$LOG_FILE" 2>&1 </dev/null &
+    nohup "$KRUNVM_EXEC" start "$VM_NAME" /shared_dir_host_vm/scripts/vm/start_daemon.sh "$@" >"$LOG_FILE" 2>&1 </dev/null &
     DAEMON_PID=$!
     disown "$DAEMON_PID" 2>/dev/null || true
     echo "==> Daemon started (PID: $DAEMON_PID). Press Ctrl+C or close terminal to detach; VM stays running."
@@ -111,7 +111,7 @@ else
     # Default execution: guest dispatch if /krunvm is mounted, otherwise interactive shell
     if "$KRUNVM_EXEC" list 2>/dev/null | grep -q '": "/krunvm"'; then
         echo "==> Starting microVM '$VM_NAME' with guest dispatch (user: $GUEST_USER, zellij: $USE_ZELLIJ)..."
-        exec "$KRUNVM_EXEC" start "$VM_NAME" /bin/bash -- /krunvm/scripts/guest_dispatch.sh "$@"
+        exec "$KRUNVM_EXEC" start "$VM_NAME" /bin/bash -- /krunvm/shared_dir_host_vm/scripts/vm/guest_dispatch.sh "$@"
     else
         echo "==> Starting microVM '$VM_NAME' interactive shell..."
         exec "$KRUNVM_EXEC" start "$VM_NAME" /usr/bin/env -- TERM="${TERM:-xterm-256color}" COLORTERM="${COLORTERM:-truecolor}" /bin/bash --login -i "$@"

@@ -98,12 +98,12 @@ RUN mkdir -p /home/sandbox-runner/.gemini/antigravity-cli/hooks_env && \
 
 # Copy centralized telemetry exporter scripts into guest
 USER root
-COPY shared_dir_host_vm/scripts/export_agy_otel.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel.sh
-COPY shared_dir_host_vm/scripts/export_agy_otel_to_langfuse.py /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel_to_langfuse.py
-COPY shared_dir_host_vm/scripts/get_active_agy_session.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/get_active_agy_session.sh
-COPY shared_dir_host_vm/scripts/install_agy.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/install_agy.sh
-COPY shared_dir_host_vm/scripts/test_connectivity.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_connectivity.sh
-COPY shared_dir_host_vm/scripts/test_smoke.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_smoke.sh
+COPY shared_dir_host_vm/scripts/vm/export_agy_otel.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel.sh
+COPY shared_dir_host_vm/scripts/vm/export_agy_otel_to_langfuse.py /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel_to_langfuse.py
+COPY shared_dir_host_vm/scripts/vm/get_active_agy_session.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/get_active_agy_session.sh
+COPY shared_dir_host_vm/scripts/vm/install_agy.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/install_agy.sh
+COPY shared_dir_host_vm/scripts/vm/test_connectivity.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_connectivity.sh
+COPY shared_dir_host_vm/scripts/vm/test_smoke.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_smoke.sh
 
 RUN chmod +x /home/sandbox-runner/.gemini/antigravity-cli/scripts/* && \
     ln -sf /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel.sh /usr/local/bin/export_agy_otel && \

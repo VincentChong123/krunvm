@@ -8,6 +8,18 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Safety check: Ensure this script is executed inside the krunvm microVM, not on the Host PC
+if [ ! -f /init.krun ] && ! grep -q "tsi_hijack" /proc/cmdline 2>/dev/null; then
+    echo "[ERROR] This script must be executed inside the krunvm microVM (not on the Host PC)." >&2
+    exit 1
+fi
+
+if [ "$EUID" -ne 0 ]; then
+    echo "[ERROR] Please run this script with sudo/root privileges inside the VM:" >&2
+    echo "        sudo $0" >&2
+    exit 1
+fi
+
 echo "=========================================================="
 echo " Preparing MicroVM for VS Code Remote-SSH"
 echo "=========================================================="
@@ -15,19 +27,23 @@ echo "=========================================================="
 # 1. Ensure required tools are installed
 echo "==> [1/7] Verifying system dependencies..."
 MISSING_PKGS=()
-for pair in "curl:curl" "wget:wget" "tar:tar" "gzip:gzip" "ps:procps" "ip:iproute2" "gcc:gcc"; do
+for pair in "curl:curl" "wget:wget" "tar:tar" "gzip:gzip" "ps:procps" "ip:iproute2" "gcc:gcc" "python3:python3"; do
     cmd="${pair%%:*}"
     pkg="${pair##*:}"
     if ! command -v "$cmd" >/dev/null 2>&1; then
         MISSING_PKGS+=("$pkg")
     fi
 done
+if [ ! -x /usr/sbin/sshd ]; then
+    MISSING_PKGS+=("openssh-server")
+fi
 
 if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
     echo "    Installing missing packages: ${MISSING_PKGS[*]}..."
     echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
     sed -i 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list 2>/dev/null || true
-    apt-get update -y && apt-get install -y "${MISSING_PKGS[@]}"
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true update -y && \
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends "${MISSING_PKGS[@]}"
 else
     echo "    All required dependencies are installed."
 fi
@@ -105,9 +121,9 @@ mkdir -p /run/sshd /root/.ssh
 chmod 0755 /run/sshd
 chmod 700 /root/.ssh
 
-# Sync public key from vm2host if present, and ensure authorized_keys has strict permissions
-if [ -f /shared_dir_host_vm/vm2host/id_ed25519.pub ]; then
-    PUBKEY_CONTENT="$(cat /shared_dir_host_vm/vm2host/id_ed25519.pub)"
+# Sync public key from /shared_dir_host_vm if present, and ensure authorized_keys has strict permissions
+if [ -f /shared_dir_host_vm/id_ed25519.pub ]; then
+    PUBKEY_CONTENT="$(cat /shared_dir_host_vm/id_ed25519.pub)"
     if [ -n "$PUBKEY_CONTENT" ] && ! grep -qxF "$PUBKEY_CONTENT" /root/.ssh/authorized_keys 2>/dev/null; then
         echo "$PUBKEY_CONTENT" >> /root/.ssh/authorized_keys
     fi
@@ -171,7 +187,7 @@ find /root/.vscode-server -name "*.pid" -delete 2>/dev/null || true
 find /root/.vscode-server -name "*.sock" -delete 2>/dev/null || true
 
 # 6. Verify network loopback & install auto-start hook in /etc/bash.bashrc
-echo "==> [6/7] Configuring loopback and auto-start hook (/shared_dir_host_vm/ssh/ensure-sshd.sh)..."
+echo "==> [6/7] Configuring loopback and auto-start hook (/shared_dir_host_vm/scripts/vm/vscode/ensure-sshd.sh)..."
 sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
 if ! grep -q "127.0.0.1 localhost" /etc/hosts; then
@@ -182,20 +198,20 @@ sed -i 's/^::1[[:space:]]*localhost/# ::1 localhost/' /etc/hosts 2>/dev/null || 
 chmod 0755 "${SCRIPT_DIR}/ensure-sshd.sh" 2>/dev/null || true
 rm -f /usr/local/bin/ensure-sshd.sh
 sed -i '\|ensure-sshd\.sh|d' /etc/bash.bashrc 2>/dev/null || true
-echo '[ -x /shared_dir_host_vm/ssh/ensure-sshd.sh ] && /shared_dir_host_vm/ssh/ensure-sshd.sh >/dev/null 2>&1 || true' >> /etc/bash.bashrc
-echo "    [OK] Registered /shared_dir_host_vm/ssh/ensure-sshd.sh in /etc/bash.bashrc."
+echo '[ -x /shared_dir_host_vm/scripts/vm/vscode/ensure-sshd.sh ] && /shared_dir_host_vm/scripts/vm/vscode/ensure-sshd.sh >/dev/null 2>&1 || true' >> /etc/bash.bashrc
+echo "    [OK] Registered /shared_dir_host_vm/scripts/vm/vscode/ensure-sshd.sh in /etc/bash.bashrc."
 
 # Register link_vm_workspace.sh hook to ensure workspace symlinks stay in sync
-if [ -x /shared_dir_host_vm/scripts/link_vm_workspace.sh ]; then
-    /shared_dir_host_vm/scripts/link_vm_workspace.sh >/dev/null 2>&1 || true
+if [ -x /shared_dir_host_vm/scripts/vm/link_vm_workspace.sh ]; then
+    /shared_dir_host_vm/scripts/vm/link_vm_workspace.sh >/dev/null 2>&1 || true
     sed -i '\|link_vm_workspace\.sh|d' /etc/bash.bashrc 2>/dev/null || true
-    echo '[ -x /shared_dir_host_vm/scripts/link_vm_workspace.sh ] && /shared_dir_host_vm/scripts/link_vm_workspace.sh >/dev/null 2>&1 || true' >> /etc/bash.bashrc
-    echo "    [OK] Registered /shared_dir_host_vm/scripts/link_vm_workspace.sh in /etc/bash.bashrc."
+    echo '[ -x /shared_dir_host_vm/scripts/vm/link_vm_workspace.sh ] && /shared_dir_host_vm/scripts/vm/link_vm_workspace.sh >/dev/null 2>&1 || true' >> /etc/bash.bashrc
+    echo "    [OK] Registered /shared_dir_host_vm/scripts/vm/link_vm_workspace.sh in /etc/bash.bashrc."
 fi
 
 # Apply dotfiles from read-only mount (/dotfiles)
-if [ -x /shared_dir_host_vm/scripts/apply_dotfiles.sh ]; then
-    /shared_dir_host_vm/scripts/apply_dotfiles.sh >/dev/null 2>&1 || true
+if [ -x /shared_dir_host_vm/scripts/vm/apply_dotfiles.sh ]; then
+    /shared_dir_host_vm/scripts/vm/apply_dotfiles.sh >/dev/null 2>&1 || true
     echo "    [OK] Synchronized dotfiles from read-only /dotfiles mount."
 fi
 
@@ -244,7 +260,7 @@ echo "=========================================================="
 echo " [SUCCESS] MicroVM is now ready for VS Code Remote-SSH!"
 echo "=========================================================="
 echo "Next step on Host PC:"
-echo "  1. Run: ./shared_dir_host_vm/vm2host/setup_host_vscode_ssh.sh"
-echo "  2. Run: ./shared_dir_host_vm/vm2host/test_host_to_vm_ssh.sh"
+echo "  1. Run: ./shared_dir_host_vm/scripts/host/ssh/setup_host_vscode_ssh.sh"
+echo "  2. Run: ./shared_dir_host_vm/scripts/host/ssh/test_host_to_vm_ssh.sh"
 echo "  3. Connect in VS Code: Ctrl+Shift+P -> 'Remote-SSH: Connect to Host...' -> krun-act-runner"
 echo "=========================================================="

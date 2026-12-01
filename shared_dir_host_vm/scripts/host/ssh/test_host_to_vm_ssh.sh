@@ -3,11 +3,11 @@
 # test_host_to_vm_ssh.sh - End-to-End Host PC -> krunvm VS Code SSH Verifier
 #
 # LOCATION ON HOST PC:
-#   shared_dir_host_vm/vm2host/test_host_to_vm_ssh.sh
+#   shared_dir_host_vm/scripts/host/ssh/test_host_to_vm_ssh.sh
 #
 # USAGE ON HOST PC:
-#   ./test_host_to_vm_ssh.sh           # Run all 5 end-to-end SSH & VS Code checks
-#   ./test_host_to_vm_ssh.sh --launch  # Run checks, then open VS Code on krun-act-runner
+#   ./shared_dir_host_vm/scripts/host/ssh/test_host_to_vm_ssh.sh           # Run all 5 end-to-end SSH & VS Code checks
+#   ./shared_dir_host_vm/scripts/host/ssh/test_host_to_vm_ssh.sh --launch  # Run checks, then open VS Code on krun-act-runner
 #
 # WHAT THIS SCRIPT TESTS:
 #   1. Host PC -> 127.0.0.1:2222 raw TCP & OpenSSH banner check.
@@ -21,8 +21,17 @@
 # ==============================================================================
 set -euo pipefail
 
-HOST_ALIAS="krun-act-runner"
+HOST_ALIAS="${SSH_HOST_ALIAS:-krun-act-runner}"
+SSH_PORT="${SSH_PORT:-2222}"
 LAUNCH_VSCODE=false
+FWD_PID=""
+SOCK_FWD_PID=""
+
+cleanup() {
+    [ -n "${FWD_PID:-}" ] && kill "${FWD_PID}" 2>/dev/null || true
+    [ -n "${SOCK_FWD_PID:-}" ] && kill "${SOCK_FWD_PID}" 2>/dev/null || true
+}
+trap cleanup EXIT
 
 for arg in "$@"; do
     case "$arg" in
@@ -39,25 +48,26 @@ echo "=================================================================="
 # Safety check: Ensure this is run on the Host PC, not inside the krunvm VM
 if [ -f /init.krun ] || grep -q "tsi_hijack" /proc/cmdline 2>/dev/null; then
     echo "[ERROR] Detected krunvm guest environment. Run this script on the Host PC:" >&2
-    echo "        ./shared_dir_host_vm/vm2host/test_host_to_vm_ssh.sh" >&2
+    echo "        ./shared_dir_host_vm/scripts/host/ssh/test_host_to_vm_ssh.sh" >&2
     exit 1
 fi
 
 # ------------------------------------------------------------------------------
-# Test 1: Raw TCP & SSH Banner on 127.0.0.1:2222
+# Test 1: Raw TCP & SSH Banner on 127.0.0.1:${SSH_PORT}
 # ------------------------------------------------------------------------------
-echo "==> [Test 1/5] Checking TCP 127.0.0.1:2222 SSH banner..."
-python3 - << 'PYEOF'
+echo "==> [Test 1/5] Checking TCP 127.0.0.1:${SSH_PORT} SSH banner..."
+python3 - "${SSH_PORT}" << 'PYEOF'
 import socket, sys
+port = int(sys.argv[1])
 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 s.settimeout(3)
 try:
-    s.connect(("127.0.0.1", 2222))
+    s.connect(("127.0.0.1", port))
     banner = s.recv(64).decode("utf-8", errors="replace").strip()
-    print(f"    [PASS] 127.0.0.1:2222 responded with banner: {banner}")
+    print(f"    [PASS] 127.0.0.1:{port} responded with banner: {banner}")
 except Exception as e:
-    print(f"    [FAIL] Cannot connect to 127.0.0.1:2222: {e}", file=sys.stderr)
-    print("           Ensure the krunvm VM is running and setup_vscode.sh was executed.", file=sys.stderr)
+    print(f"    [FAIL] Cannot connect to 127.0.0.1:{port}: {e}", file=sys.stderr)
+    print("           Ensure the krunvm VM is running and /shared_dir_host_vm/scripts/vm/vscode/setup_vscode.sh was executed.", file=sys.stderr)
     sys.exit(1)
 finally:
     s.close()

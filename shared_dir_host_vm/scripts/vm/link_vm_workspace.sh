@@ -16,7 +16,7 @@
 #   ~/ws/github/winwinteam/local-infra                 -> /local-infra
 #
 # Usage:
-#   ./shared_dir_host_vm/scripts/link_vm_workspace.sh [OPTIONS]
+#   ./shared_dir_host_vm/scripts/vm/link_vm_workspace.sh [OPTIONS]
 #
 # Options:
 #   --target-home <dir>   Target home directory in VM (default: $HOME)
@@ -98,6 +98,7 @@ if [[ -z "$MAPPED_DIR_FILE" || ! -f "$MAPPED_DIR_FILE" ]]; then
         "/shared_dir_host_vm/.env.mapped_dir"
         "${SCRIPT_DIR}/../.env.mapped_dir"
         "${SCRIPT_DIR}/../../.env.mapped_dir"
+        "${SCRIPT_DIR}/../../../.env.mapped_dir"
         "${PWD}/.env.mapped_dir"
         "${TARGET_HOME}/.env.mapped_dir"
     )

@@ -3,7 +3,7 @@
 # setup_host_vscode_ssh.sh - Configure Host PC for VS Code Remote-SSH to krunvm
 #
 # LOCATION ON HOST PC:
-#   shared_dir_host_vm/vm2host/setup_host_vscode_ssh.sh
+#   shared_dir_host_vm/scripts/host/ssh/setup_host_vscode_ssh.sh
 #
 # PURPOSE:
 #   This script MUST be executed on the Host PC (NOT inside the krunvm VM).
@@ -12,7 +12,7 @@
 #
 #   1. Verifies that this script is running on the Host PC (not inside the VM).
 #   2. Ensures ~/.ssh/id_ed25519 keypair exists and exports id_ed25519.pub into
-#      the shared vm2host folder so the VM can authorize it automatically.
+#      shared_dir_host_vm/id_ed25519.pub so the VM can authorize it automatically.
 #   3. Configures Host krun-act-runner in ~/.ssh/config (backing up first) with
 #      keep-alive, non-multiplexed forwarding, and host-key-checking disabled
 #      for ephemeral VM host keys.
@@ -26,10 +26,12 @@ set -euo pipefail
 
 # Determine the directory where this script resides on the Host PC
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SHARED_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+SHARED_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+HOST_ALIAS="${SSH_HOST_ALIAS:-krun-act-runner}"
+SSH_PORT="${SSH_PORT:-2222}"
 
 echo "=================================================================="
-echo " Host PC Setup for krunvm VS Code Remote-SSH (krun-act-runner)"
+echo " Host PC Setup for krunvm VS Code Remote-SSH (${HOST_ALIAS})"
 echo "=================================================================="
 
 # ------------------------------------------------------------------------------
@@ -38,7 +40,7 @@ echo "=================================================================="
 if [ -f /init.krun ] || grep -q "tsi_hijack" /proc/cmdline 2>/dev/null; then
     echo "[ERROR] Detected krunvm guest environment (/init.krun or tsi_hijack)." >&2
     echo "        Please run this script on your Host PC at:" >&2
-    echo "        ./shared_dir_host_vm/vm2host/setup_host_vscode_ssh.sh" >&2
+    echo "        ./shared_dir_host_vm/scripts/host/ssh/setup_host_vscode_ssh.sh" >&2
     exit 1
 fi
 
@@ -59,14 +61,14 @@ fi
 chmod 600 "${HOME}/.ssh/id_ed25519"
 chmod 644 "${HOME}/.ssh/id_ed25519.pub"
 
-# Copy public key into vm2host so the VM can read it from /shared_dir_host_vm/vm2host/id_ed25519.pub
-cp -f "${HOME}/.ssh/id_ed25519.pub" "${SCRIPT_DIR}/id_ed25519.pub"
-echo "    [OK] Exported public key to ${SCRIPT_DIR}/id_ed25519.pub"
+# Copy public key into shared_dir_host_vm so the VM can read it from /shared_dir_host_vm/id_ed25519.pub
+cp -f "${HOME}/.ssh/id_ed25519.pub" "${SHARED_ROOT}/id_ed25519.pub"
+echo "    [OK] Exported public key to ${SHARED_ROOT}/id_ed25519.pub"
 
 # ------------------------------------------------------------------------------
-# Step 3: Ensure Host krun-act-runner is properly configured in ~/.ssh/config
+# Step 3: Ensure Host ${HOST_ALIAS} is properly configured in ~/.ssh/config
 # ------------------------------------------------------------------------------
-echo "==> [2/5] Verifying ~/.ssh/config entry for 'Host krun-act-runner'..."
+echo "==> [2/5] Verifying ~/.ssh/config entry for 'Host ${HOST_ALIAS}'..."
 SSH_CONFIG="${HOME}/.ssh/config"
 touch "${SSH_CONFIG}"
 chmod 600 "${SSH_CONFIG}"
@@ -74,19 +76,21 @@ chmod 600 "${SSH_CONFIG}"
 # Back up ~/.ssh/config before making any changes
 cp -f "${SSH_CONFIG}" "${SSH_CONFIG}.bak.$(date +%Y%m%d_%H%M%S)"
 
-# Use Python to cleanly update or append the `Host krun-act-runner` block
+# Use Python to cleanly update or append the `Host ${HOST_ALIAS}` block
 # while preserving all other Host entries in ~/.ssh/config.
-python3 - "${SSH_CONFIG}" << 'PYEOF'
+python3 - "${SSH_CONFIG}" "${HOST_ALIAS}" "${SSH_PORT}" << 'PYEOF'
 import re
 import sys
 
 config_path = sys.argv[1]
+host_alias = sys.argv[2]
+ssh_port = sys.argv[3]
 with open(config_path, "r", encoding="utf-8") as f:
     content = f.read()
 
-desired_block = """Host krun-act-runner
+desired_block = f"""Host {host_alias}
     HostName 127.0.0.1
-    Port 2222
+    Port {ssh_port}
     User root
     IdentityFile ~/.ssh/id_ed25519
     IdentitiesOnly yes
@@ -99,9 +103,9 @@ desired_block = """Host krun-act-runner
     ExitOnForwardFailure no
 """
 
-# Match an existing `Host krun-act-runner` block up to the next `Host ` or EOF
+# Match an existing `Host <host_alias>` block up to the next `Host ` or EOF
 pattern = re.compile(
-    r"(?m)^Host\s+krun-act-runner\s*$\n(?:^(?!Host\s).*\n?)*"
+    rf"(?m)^Host\s+{re.escape(host_alias)}\s*$\n(?:^(?!Host\s).*\n?)*"
 )
 
 if pattern.search(content):
@@ -115,7 +119,7 @@ else:
 with open(config_path, "w", encoding="utf-8") as f:
     f.write(new_content)
 
-print(f"    [OK] {action} 'Host krun-act-runner' block in {config_path}.")
+print(f"    [OK] {action} 'Host {host_alias}' block in {config_path}.")
 PYEOF
 
 chmod 600 "${SSH_CONFIG}"
@@ -139,13 +143,14 @@ for VSCODE_SETTINGS_DIR in "${TARGET_SETTINGS_DIRS[@]}"; do
             cp -f "${VSCODE_SETTINGS_FILE}" "${VSCODE_SETTINGS_FILE}.bak.$(date +%Y%m%d_%H%M%S)"
         fi
 
-        python3 - "${VSCODE_SETTINGS_FILE}" << 'PYEOF'
+        python3 - "${VSCODE_SETTINGS_FILE}" "${HOST_ALIAS}" << 'PYEOF'
 import json
 import os
 import re
 import sys
 
 settings_path = sys.argv[1]
+host_alias = sys.argv[2]
 data = {}
 
 if os.path.exists(settings_path) and os.path.getsize(settings_path) > 0:
@@ -165,7 +170,7 @@ if os.path.exists(settings_path) and os.path.getsize(settings_path) > 0:
 remote_platforms = data.get("remote.SSH.remotePlatform")
 if not isinstance(remote_platforms, dict):
     remote_platforms = {}
-remote_platforms["krun-act-runner"] = "linux"
+remote_platforms[host_alias] = "linux"
 data["remote.SSH.remotePlatform"] = remote_platforms
 
 data["remote.SSH.remoteServerListenOnSocket"] = True
@@ -182,13 +187,17 @@ PYEOF
 done
 
 # ------------------------------------------------------------------------------
-# Step 5: Clean up any stale local SSH mux/forwarding processes to 127.0.0.1:2222
+# Step 5: Clean up any stale local SSH mux/forwarding processes to 127.0.0.1:${SSH_PORT}
 # ------------------------------------------------------------------------------
-echo "==> [4/5] Cleaning up stale Host PC SSH forwarding processes for port 2222..."
-STALE_SSH_PIDS="$(pgrep -f "ssh.*(krun-act-runner|2222)" || true)"
+echo "==> [4/5] Cleaning up stale Host PC SSH forwarding processes for port ${SSH_PORT}..."
+STALE_SSH_PIDS="$(pgrep -f "ssh.*(${HOST_ALIAS}|${SSH_PORT})" || true)"
 if [ -n "${STALE_SSH_PIDS}" ]; then
     echo "    Killing stale SSH processes: $(echo "${STALE_SSH_PIDS}" | tr '\n' ' ')"
-    kill -9 ${STALE_SSH_PIDS} 2>/dev/null || true
+    for spid in ${STALE_SSH_PIDS}; do
+        if [ "${spid}" != "$$" ] && [ "${spid}" != "$PPID" ]; then
+            kill -9 "${spid}" 2>/dev/null || true
+        fi
+    done
 else
     echo "    [OK] No stale SSH client processes found."
 fi
@@ -196,13 +205,13 @@ fi
 # ------------------------------------------------------------------------------
 # Step 6: Sync authorized_keys & trigger VM setup over SSH if VM is reachable
 # ------------------------------------------------------------------------------
-echo "==> [5/5] Verifying SSH connection to krun-act-runner (127.0.0.1:2222)..."
-if ssh -o ConnectTimeout=5 -o BatchMode=yes krun-act-runner "echo '    [OK] Connected to VM over SSH!'" 2>/dev/null; then
-    ssh krun-act-runner "/shared_dir_host_vm/ssh/check_vscode_health.sh" || true
+echo "==> [5/5] Verifying SSH connection to ${HOST_ALIAS} (127.0.0.1:${SSH_PORT})..."
+if ssh -o ConnectTimeout=5 -o BatchMode=yes "${HOST_ALIAS}" "echo '    [OK] Connected to VM over SSH!'" 2>/dev/null; then
+    ssh "${HOST_ALIAS}" "/shared_dir_host_vm/scripts/vm/vscode/check_vscode_health.sh" || true
 else
     echo "    [INFO] Could not connect via passwordless SSH yet."
     echo "           Make sure inside the krunvm VM you have run:"
-    echo "           /shared_dir_host_vm/ssh/setup_vscode.sh"
+    echo "           /shared_dir_host_vm/scripts/vm/vscode/setup_vscode.sh"
 fi
 
 echo ""

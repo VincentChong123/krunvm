@@ -3,6 +3,7 @@
 # check_vscode_health.sh - Diagnose MicroVM SSH and VS Code Remote readiness
 # ==============================================================================
 set -u
+SSH_HOST_PORT="${SSH_HOST_PORT:-2222}"
 
 echo "=========================================================="
 echo " MicroVM VS Code Remote-SSH Health Diagnostic"
@@ -21,19 +22,20 @@ else
     echo "    [FAIL] sshd is NOT running!"
 fi
 
-python3 -c '
-import socket
+python3 - "${SSH_HOST_PORT}" << 'PYEOF' 2>/dev/null || true
+import socket, sys
+port = int(sys.argv[1])
 c = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 c.settimeout(2)
 try:
-    c.connect(("127.0.0.1", 2222))
+    c.connect(("127.0.0.1", port))
     banner = c.recv(64).decode("utf-8", errors="replace").strip()
-    print(f"    [PASS] Round-trip Host(127.0.0.1:2222) -> Guest(22) banner: {banner}")
+    print(f"    [PASS] Round-trip Host(127.0.0.1:{port}) -> Guest(22) banner: {banner}")
 except Exception as e:
-    print(f"    [FAIL] Round-trip Host(127.0.0.1:2222) -> Guest(22) failed: {e}")
+    print(f"    [FAIL] Round-trip Host(127.0.0.1:{port}) -> Guest(22) failed: {e}")
 finally:
     c.close()
-' 2>/dev/null || true
+PYEOF
 
 echo ""
 echo "==> 2. AF_TSI Ephemeral Port (port=0) Fix Status:"
@@ -79,7 +81,7 @@ echo "==> 4. SSH Configuration & Permissions:"
 echo "    /root/.ssh permissions: $(stat -c %a /root/.ssh 2>/dev/null || echo 'missing')"
 echo "    authorized_keys: $(stat -c %a /root/.ssh/authorized_keys 2>/dev/null || echo 'missing') ($(wc -l < /root/.ssh/authorized_keys 2>/dev/null || echo 0) key(s))"
 echo "    sshd_config directives:"
-grep -E "^(Port|AllowTcpForwarding|AllowStreamLocalForwarding|PermitRootLogin|PubkeyAuthentication|GatewayPorts)" /etc/ssh/sshd_config | sed 's/^/      /'
+grep -E "^(Port|AllowTcpForwarding|AllowStreamLocalForwarding|PermitRootLogin|PubkeyAuthentication|GatewayPorts)" /etc/ssh/sshd_config 2>/dev/null | sed 's/^/      /' || true
 
 echo ""
 echo "==> 5. Active Node / VS Code Processes:"

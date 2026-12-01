@@ -142,7 +142,7 @@ flowchart TD
 * **The actual hypervisor mount occurs here:**
   1. `libkrun` creates **VirtioFS** shared-memory channels between the host directory and the guest VM kernel.
   2. The guest Linux kernel mounts those VirtioFS channels to root directories (e.g. `/local-infra`, `/krunvm`).
-  3. `scripts/guest_dispatch.sh` runs inside the guest to lock read-only volumes (`mount -o remount,ro,bind /krunvm`).
+  3. `shared_dir_host_vm/scripts/vm/guest_dispatch.sh` runs inside the guest to lock read-only volumes (`mount -o remount,ro,bind /krunvm`).
 * When you exit the VM, the hypervisor shuts down and the mounts are automatically detached.
 
 > [!IMPORTANT]
