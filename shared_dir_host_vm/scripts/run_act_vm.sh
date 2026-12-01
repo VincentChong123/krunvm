@@ -5,12 +5,12 @@
 # Delegates to run_sandbox.sh as the underlying launcher engine.
 #
 # Usage:
-#   ./scripts/run_act_vm.sh                               # Run full workflow
-#   ./scripts/run_act_vm.sh -j lint-commits               # Run commitlint job
-#   ./scripts/run_act_vm.sh -j test-langfuse-stack        # Run Langfuse smoke test
-#   ./scripts/run_act_vm.sh -j test-hyperdx-stack         # Run HyperDX + Grafana smoke test
-#   ./scripts/run_act_vm.sh -n                            # Dry-run workflow syntax
-#   ./scripts/run_act_vm.sh shell                         # Open interactive shell in VM
+#   ./shared_dir_host_vm/scripts/run_act_vm.sh                               # Run full workflow
+#   ./shared_dir_host_vm/scripts/run_act_vm.sh -j lint-commits               # Run commitlint job
+#   ./shared_dir_host_vm/scripts/run_act_vm.sh -j test-langfuse-stack        # Run Langfuse smoke test
+#   ./shared_dir_host_vm/scripts/run_act_vm.sh -j test-hyperdx-stack         # Run HyperDX + Grafana smoke test
+#   ./shared_dir_host_vm/scripts/run_act_vm.sh -n                            # Dry-run workflow syntax
+#   ./shared_dir_host_vm/scripts/run_act_vm.sh shell                         # Open interactive shell in VM
 # ==============================================================================
 
 set -euo pipefail

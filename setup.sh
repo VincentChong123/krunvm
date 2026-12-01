@@ -218,7 +218,7 @@ fi
 
 if [[ ! -x "${KRUNVM_BIN:-}" ]]; then
     echo "[ERROR] 'krunvm' executable not found on host." >&2
-    echo "        Please build it first: bash scripts/build_krunvm_host.sh" >&2
+    echo "        Please build it first: bash shared_dir_host_vm/scripts/build_krunvm_host.sh" >&2
     exit 1
 fi
 
@@ -231,11 +231,27 @@ if command -v buildah >/dev/null 2>&1; then
     if buildah images 2>/dev/null | grep -q "${OCI_BASE_IMAGE%:*}"; then
         IMAGE_EXISTS=true
     fi
+elif command -v podman >/dev/null 2>&1; then
+    if podman images 2>/dev/null | grep -q "${OCI_BASE_IMAGE%:*}"; then
+        IMAGE_EXISTS=true
+    fi
+elif command -v docker >/dev/null 2>&1; then
+    if docker images 2>/dev/null | grep -q "${OCI_BASE_IMAGE%:*}"; then
+        IMAGE_EXISTS=true
+    fi
 fi
 
 if [[ "$IMAGE_EXISTS" != "true" ]]; then
     echo "==> Base image '$OCI_BASE_IMAGE' not found locally. Building image..."
-    bash "${SCRIPT_DIR}/scripts/build_image.sh" "$OCI_BASE_IMAGE" "${CONTAINERFILE:-}"
+    if [[ -f "${SCRIPT_DIR}/shared_dir_host_vm/scripts/build_image.sh" ]]; then
+        BUILD_IMAGE_SCRIPT="${SCRIPT_DIR}/shared_dir_host_vm/scripts/build_image.sh"
+    elif [[ -f "${SCRIPT_DIR}/scripts/build_image.sh" ]]; then
+        BUILD_IMAGE_SCRIPT="${SCRIPT_DIR}/scripts/build_image.sh"
+    else
+        echo "[ERROR] build_image.sh not found." >&2
+        exit 1
+    fi
+    bash "$BUILD_IMAGE_SCRIPT" "$OCI_BASE_IMAGE" "${CONTAINERFILE:-}"
 fi
 
 # ------------------------------------------------------------------------------
@@ -359,13 +375,18 @@ fi
 git config --system --add safe.directory "*" 2>/dev/null || true
 
 # 4. Inject guest sandbox secrets if available
-mkdir -p /home/ubuntu/.gemini/antigravity-cli
-if [ -f /krunvm/.env.sandbox ]; then
-    cp /krunvm/.env.sandbox /home/ubuntu/.gemini/antigravity-cli/.env
-elif [ -f /.env.sandbox ]; then
-    cp /.env.sandbox /home/ubuntu/.gemini/antigravity-cli/.env
+GUEST_HOME="/home/${TARGET_GUEST_USER}"
+if ! id -u "$TARGET_GUEST_USER" >/dev/null 2>&1; then
+    TARGET_GUEST_USER="ubuntu"
+    GUEST_HOME="/home/ubuntu"
 fi
-chown -R ubuntu:ubuntu /home/ubuntu
+mkdir -p "${GUEST_HOME}/.gemini/antigravity-cli"
+if [ -f /krunvm/.env.sandbox ]; then
+    cp /krunvm/.env.sandbox "${GUEST_HOME}/.gemini/antigravity-cli/.env"
+elif [ -f /.env.sandbox ]; then
+    cp /.env.sandbox "${GUEST_HOME}/.gemini/antigravity-cli/.env"
+fi
+chown -R "${TARGET_GUEST_USER}:${TARGET_GUEST_USER}" "${GUEST_HOME}" 2>/dev/null || true
 EOF
 
     chmod +x "$INIT_SCRIPT_HOST"

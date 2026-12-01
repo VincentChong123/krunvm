@@ -87,7 +87,7 @@ if command -v krunvm >/dev/null 2>&1 || [[ -x "${HOME}/.local/bin/krunvm" ]]; th
     KRUN_PATH="$(command -v krunvm 2>/dev/null || echo "${HOME}/.local/bin/krunvm")"
     echo -e "${GREEN}OK ($KRUN_PATH)${NC}"
 else
-    echo -e "${YELLOW}Not installed yet (Run scripts/build_krunvm_host.sh)${NC}"
+    echo -e "${YELLOW}Not installed yet (Run shared_dir_host_vm/scripts/build_krunvm_host.sh)${NC}"
 fi
 
 echo ""

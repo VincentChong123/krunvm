@@ -62,8 +62,16 @@ RUN curl -fsSL "https://github.com/zellij-org/zellij/releases/latest/download/ze
 
 # Configure non-root sandbox-runner user (UID 1000, GID 1000) with passwordless sudo for YOLO mode
 RUN if ! id -u sandbox-runner >/dev/null 2>&1; then \
-        groupadd -g 1000 sandbox-runner && useradd -u 1000 -g 1000 -m -s /bin/bash sandbox-runner; \
+        if id -u ubuntu >/dev/null 2>&1; then \
+            mkdir -p /home/ubuntu && \
+            usermod -l sandbox-runner -d /home/sandbox-runner -m -s /bin/bash ubuntu && \
+            if getent group ubuntu >/dev/null 2>&1; then groupmod -n sandbox-runner ubuntu; fi; \
+        else \
+            groupadd -g 1000 sandbox-runner && \
+            useradd -u 1000 -g 1000 -m -s /bin/bash sandbox-runner; \
+        fi; \
     fi && \
+    if [ ! -L /home/ubuntu ]; then rm -rf /home/ubuntu; fi && \
     ln -sfn /home/sandbox-runner /home/ubuntu && \
     echo "sandbox-runner ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/sandbox-runner && \
     chmod 0440 /etc/sudoers.d/sandbox-runner
@@ -90,12 +98,12 @@ RUN mkdir -p /home/sandbox-runner/.gemini/antigravity-cli/hooks_env && \
 
 # Copy centralized telemetry exporter scripts into guest
 USER root
-COPY scripts/export_agy_otel.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel.sh
-COPY scripts/export_agy_otel_to_langfuse.py /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel_to_langfuse.py
-COPY scripts/get_active_agy_session.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/get_active_agy_session.sh
-COPY scripts/install_agy.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/install_agy.sh
-COPY scripts/test_connectivity.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_connectivity.sh
-COPY scripts/test_smoke.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_smoke.sh
+COPY shared_dir_host_vm/scripts/export_agy_otel.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel.sh
+COPY shared_dir_host_vm/scripts/export_agy_otel_to_langfuse.py /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel_to_langfuse.py
+COPY shared_dir_host_vm/scripts/get_active_agy_session.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/get_active_agy_session.sh
+COPY shared_dir_host_vm/scripts/install_agy.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/install_agy.sh
+COPY shared_dir_host_vm/scripts/test_connectivity.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_connectivity.sh
+COPY shared_dir_host_vm/scripts/test_smoke.sh /home/sandbox-runner/.gemini/antigravity-cli/scripts/test_smoke.sh
 
 RUN chmod +x /home/sandbox-runner/.gemini/antigravity-cli/scripts/* && \
     ln -sf /home/sandbox-runner/.gemini/antigravity-cli/scripts/export_agy_otel.sh /usr/local/bin/export_agy_otel && \

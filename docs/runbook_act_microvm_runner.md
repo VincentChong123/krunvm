@@ -53,7 +53,7 @@ Configured in [.env.act](file:///.env.act):
 ### Step 1: Build the Runner Image
 Build the OCI image containing Docker Engine, Compose, Node.js, and `act`:
 ```bash
-bash scripts/build_image.sh localhost/krun-act-runner:latest configs/Containerfile.act-runner
+bash shared_dir_host_vm/scripts/build_image.sh localhost/krun-act-runner:latest configs/Containerfile.act-runner
 ```
 
 ### Step 2: Provision the MicroVM
@@ -71,7 +71,7 @@ krunvm list
 
 ## 4. Running CI Workflows
 
-Use the helper script `scripts/run_act_vm.sh` to trigger runs seamlessly:
+Use the helper script `shared_dir_host_vm/scripts/run_act_vm.sh` to trigger runs seamlessly:
 
 ### Fast Linting (Commitlint)
 ```bash
