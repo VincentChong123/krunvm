@@ -19,5 +19,8 @@ ls -la /home/ubuntu/.gemini/antigravity-cli/.env
 echo "=== 6. Checking Antigravity CLI ==="
 agy --version
 
-echo "=== 7. Checking Nested Docker CLI Execution ==="
+echo "=== 7. Checking GitHub CLI ==="
+gh --version
+
+echo "=== 8. Checking Nested Docker CLI Execution ==="
 docker run --rm --net=host docker.io/library/alpine:latest uname -a

@@ -162,7 +162,7 @@ flowchart TD
 │   ├── hooks.json                     # Antigravity CLI post-tool telemetry hooks
 │   └── plans/                         # Execution logs & decision manifests
 ├── configs/
-│   └── Dockerfile                     # OCI base image (Ubuntu + uv + agy + bwrap + podman)
+│   └── Dockerfile                     # OCI base image (Ubuntu + uv + agy + gh + bwrap + podman)
 ├── docs/
 │   ├── multipass-vs-krunvm-bwrap-comparison.md # Technical trade-off matrix & bwrap architecture
 │   └── plans/
